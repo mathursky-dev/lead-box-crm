@@ -221,7 +221,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       {admin && !demo && renewDays != null && renewDays > 0 && renewDays <= 7 && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-          Your plan ends in {renewDays} day{renewDays === 1 ? "" : "s"} ({fmtDateTime(billing!.paid_until)}). <Link href="/billing" className="font-medium underline">Renew now</Link> so your team keeps working.
+          Your plan ends in {renewDays} day{renewDays === 1 ? "" : "s"} ({fmtDateTime(billing!.paid_until)}). The first month was for testing. <Link href="/billing" className="font-medium underline">Renew now</Link> with a <b>quarterly, half-yearly or annual</b> payment so your team keeps working.
         </div>
       )}
       {onboarding && (

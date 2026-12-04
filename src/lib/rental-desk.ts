@@ -454,6 +454,8 @@ function yesNo(inp: In, yesId: string, noId: string): boolean | null {
 /** Yes / No questions of the new flow. A trailing "na" ("bhejo na") is not a no; a clear yes word wins. */
 const YES2 = /\b(haan|han|ha|haa|haanji|hanji|ji|yes|yeah|yep|ok|okay|sure|interested|chalega|bhejo|bhej do|send|share|qr|pay|kar do|karo|register)\b/;
 const NO2 = /\b(no|nahi|nahin|nhi|nai|not|nope|mat|later|baad me|abhi nahi|not interested)\b/;
+const LATER_RE = /\b(after|later|baad|next|month|months|mahine|mahina|mahino|abhi nahi|no hurry|not urgent|jaldi nahi)\b/;
+
 function yn2(inp: In, yesId: string, noId: string): boolean | null {
   if (inp.replyId?.endsWith(yesId)) return true;
   if (inp.replyId?.endsWith(noId)) return false;
@@ -696,7 +698,9 @@ export function step(s0: State | null, inp: In, cfg: DeskConfig): Result {
       return again();
     }
     case "fast_ask": {
-      const yn = yn2(inp, "fast_yes", "fast_no");
+      let yn = yn2(inp, "fast_yes", "fast_no");
+      // "I need after 1 month", "next month", "baad me": the customer is not in a hurry → No.
+      if (yn === null && !inp.media && LATER_RE.test(lc(inp.text))) yn = false;
       if (yn === true) return { state: { ...s, stage: "pitch" }, out: [pitchOut(cfg)], acts: [], handled: true };
       if (yn === false) return { state: { ...s, stage: "not_registered", base_stage: "not_registered" }, out: [{ kind: "text", body: MSG.fastNo(cfg.support_phone) }], acts: [{ kind: "tag", tag: "Not registered" }], handled: true };
       return again();

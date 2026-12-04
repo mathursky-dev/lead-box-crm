@@ -132,7 +132,7 @@ export function Inbox(props: Props) {
   };
 
   return (
-    <div className="flex h-full bg-white">
+    <div className="lb-fill flex h-full bg-white">
       {/* Chat list */}
       <section className={`flex w-full flex-col border-r border-slate-200 md:w-80 md:shrink-0 ${selId ? "max-md:hidden" : ""}`}>
         <div className="space-y-2 border-b p-3">

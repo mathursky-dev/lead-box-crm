@@ -143,7 +143,7 @@ export function Shell({ nav, quick, user, wallet, switcher = null, lang = "en", 
             <Profile user={user} initial={initial} />
           </span>
         </header>
-        <main className={`min-h-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-auto p-4 md:p-6"}`}>{children}</main>
+        <main className={`min-h-0 flex-1 ${fullBleed ? "flex flex-col overflow-hidden [&>div]:shrink-0 [&>.lb-fill]:min-h-0 [&>.lb-fill]:flex-1 [&>.lb-fill]:shrink" : "overflow-auto p-4 md:p-6"}`}>{children}</main>
         {!fullBleed && !brand && <Mascot name={user.name} />}
       </div>
       <AppPromo hideApk={Boolean(brand)} />

@@ -50,7 +50,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   }
   if (channel !== "whatsapp") {
     return (
-      <div className="flex h-full flex-col">
+      <div className="lb-fill flex h-full flex-col">
         {tabs}
         <div className="min-h-0 flex-1">
           <SocialInbox key={channel} channel={channel} initialId={t && /^[0-9a-f-]{36}$/i.test(t) ? t : null}
@@ -81,7 +81,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   );
   if (!tabs) return inbox;
   return (
-    <div className="flex h-full flex-col">
+    <div className="lb-fill flex h-full flex-col">
       {tabs}
       <div className="min-h-0 flex-1">{inbox}</div>
     </div>

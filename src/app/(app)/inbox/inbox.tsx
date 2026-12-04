@@ -31,6 +31,25 @@ type Msg = {
 const MSG_COLS = "id,direction,type,body,media_path,media_mime,media_filename,media_status,template_name,status,error_code,error_message,created_at,wa_timestamp,sent_by,wa_message_id,reply_to_id,reply_to_wa_id,customer_reaction,agent_reaction";
 const isVoice = (m: Pick<Msg, "type" | "media_mime">) => m.type === "audio" || (m.media_mime ?? "").startsWith("audio/");
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+/** Bot button / list messages: the text, then the options the customer sees as WhatsApp buttons. */
+function InteractiveBody({ body, out }: { body: string; out: boolean }) {
+  const lines = body.split("\n");
+  let opts: string[] = [];
+  const last = lines[lines.length - 1]?.trim() ?? "";
+  if (/^(\[[^\]]+\]\s*)+$/.test(last)) { opts = [...last.matchAll(/\[([^\]]+)\]/g)].map((x) => x[1]); lines.pop(); }
+  else { while (lines.length > 1 && /^• /.test(lines[lines.length - 1])) opts.unshift(lines.pop()!.slice(2)); }
+  return (
+    <>
+      <div className="whitespace-pre-wrap break-words">{lines.join("\n")}</div>
+      {opts.length > 0 && (
+        <div className="mt-2 flex flex-col gap-1">
+          {opts.map((o, i) => <div key={i} className={`rounded-md px-2 py-1.5 text-center text-xs font-semibold ${out ? "bg-white/15 text-sky-200" : "bg-slate-100 text-sky-700"}`}>↩ {o}</div>)}
+        </div>
+      )}
+    </>
+  );
+}
+
 const snippet = (m?: Msg) => (m ? m.body ?? (m.template_name ? `Template: ${m.template_name}` : `[${m.type}]`) : "An earlier message");
 type Template = { name: string; language: string; category: string | null; waba_id: string; body: string };
 type Props = {
@@ -386,7 +405,7 @@ function Chat({ conv, me, quick, templates, users, numbers, tick, onBack, onDeta
               {m.media_path && m.type !== "image" && !isVoice(m) && <a className="mb-1 block underline" href={`/api/media/${m.id}?download=1`}>📎 {m.media_filename ?? m.type}</a>}
               {!m.media_path && m.media_status === "pending" && <div className="text-xs italic opacity-70">Downloading attachment…</div>}
               {m.media_status === "failed" && m.direction === "in" && <div className="text-xs italic text-red-600">Attachment could not be downloaded (will retry).</div>}
-              {m.body && <div className="whitespace-pre-wrap break-words">{m.body}</div>}
+              {m.body && (m.type === "interactive" ? <InteractiveBody body={m.body} out={m.direction === "out"} /> : <div className="whitespace-pre-wrap break-words">{m.body}</div>)}
               <div className="mt-1 flex items-center justify-end gap-2 text-[10px] opacity-75">
                 <span>{fmtDateTime(m.wa_timestamp ?? m.created_at)}</span>
                 <Ticks m={m} onRetry={async () => {

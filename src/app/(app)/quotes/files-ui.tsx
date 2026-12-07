@@ -3,8 +3,8 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { documentLinks } from "@/lib/actions/documents";
-import { attachQuoteFile, removeQuoteFile, saveQuoteFollowup, sendQuoteFile, startQuoteFileUpload } from "@/lib/actions/quote-files";
-import { FILE_KIND, QUOTE_STATUS, fileKind, type QuoteFile, type QuoteStatus } from "@/lib/quotes";
+import { attachQuoteFile, removeQuoteFile, saveQuoteFollowup, sendQuoteFile, setQuoteFollowStatus, startQuoteFileUpload } from "@/lib/actions/quote-files";
+import { FILE_KIND, FOLLOW_STATUS, QUOTE_STATUS, fileKind, type FollowStatus, type QuoteFile, type QuoteStatus } from "@/lib/quotes";
 import { Modal } from "@/components/ui";
 import { Icon } from "@/components/kit";
 import { Preview, fileSize } from "../documents/documents";
@@ -254,6 +254,58 @@ export function WhatsAppShare({ phone, name, docNo, total, shareBase, files, com
             <a className="btn-primary btn-sm" href={url} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
               <Icon name="send" className="h-4 w-4" /> Open WhatsApp
             </a>
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+/** Follow-up status dropdown: Purchased / Follow up / Call back / Other. Saves on change. */
+export function FollowStatusSelect({ quoteId, value }: { quoteId: string; value: FollowStatus | null }) {
+  const router = useRouter();
+  const [v, setV] = useState<string>(value ?? "");
+  const [err, setErr] = useState<string>();
+  const [pending, start] = useTransition();
+  const cls = v ? FOLLOW_STATUS[v as FollowStatus].cls : "bg-white text-slate-500 ring-slate-300";
+  return (
+    <div>
+      <select aria-label="Follow-up status" value={v} disabled={pending}
+        className={`rounded-full border-0 py-1 pl-2.5 pr-7 text-xs font-semibold ring-1 focus:ring-2 focus:ring-brand-500 ${cls}`}
+        onChange={(e) => {
+          const nv = e.target.value; const old = v; setV(nv); setErr(undefined);
+          start(async () => { const r = await setQuoteFollowStatus(quoteId, nv || null); if (r.error) { setV(old); setErr(r.error); } else router.refresh(); });
+        }}>
+        <option value="">Set status…</option>
+        {(Object.keys(FOLLOW_STATUS) as FollowStatus[]).map((k) => <option key={k} value={k}>{FOLLOW_STATUS[k].label}</option>)}
+      </select>
+      {err && <div className="mt-1 max-w-[180px] text-[10px] text-red-600">{err}</div>}
+    </div>
+  );
+}
+
+/** Quick "+ Remark" on the quotes list (saved as a note on the lead). */
+export function RemarkButton({ quoteId, docNo }: { quoteId: string; docNo: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string>();
+  const [pending, start] = useTransition();
+  return (
+    <>
+      <button type="button" className="mt-1 text-[11px] font-semibold text-brand-700 hover:underline" onClick={() => { setText(""); setErr(undefined); setOpen(true); }}>+ Remark</button>
+      <Modal open={open} onClose={() => !pending && setOpen(false)} title={`Remark · ${docNo}`}>
+        <div className="space-y-3 text-sm">
+          <textarea autoFocus className="input" rows={4} maxLength={1500} placeholder="e.g. Call kiya, Tuesday ko demo chahiye. Price theek hai." value={text} onChange={(e) => setText(e.target.value)} />
+          <p className="text-[11px] text-slate-500">Saved on the lead too (Remark column and history).</p>
+          {err && <p className="rounded bg-red-50 px-2 py-1 text-red-700">{err}</p>}
+          <div className="flex justify-end gap-2">
+            <button className="btn btn-sm border border-slate-300" onClick={() => setOpen(false)} disabled={pending}>Cancel</button>
+            <button className="btn-primary btn-sm" disabled={pending || !text.trim()} onClick={() => start(async () => {
+              const r = await saveQuoteFollowup(quoteId, { remark: text });
+              if (r.error) { setErr(r.error); return; }
+              setOpen(false); router.refresh();
+            })}>{pending ? "Saving…" : "Save remark"}</button>
           </div>
         </div>
       </Modal>

@@ -28,9 +28,11 @@ function saveAs(url: string) {
 type Props = {
   docs: Doc[]; total: number; page: number; size: number; sizes: number[]; q: string; error?: string;
   users: Record<string, string>; meId: string; admin: boolean;
+  folders?: { id: string; name: string; files: number; size: number; docs: string[] }[];
+  folder?: { id: string; name: string; docs: string[] } | null;
 };
 
-export function DocumentsTable({ docs, total, page, size, sizes, q, error, users, meId, admin }: Props) {
+export function DocumentsTable({ docs, total, page, size, sizes, q, error, users, meId, admin, folders = [], folder = null }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -57,6 +59,7 @@ export function DocumentsTable({ docs, total, page, size, sizes, q, error, users
     if (qq) u.set("q", qq);
     if (pg > 1) u.set("page", String(pg));
     if (sz !== 20) u.set("size", String(sz));
+    if (folder && !qq) u.set("folder", folder.id);
     const s = u.toString();
     return `/documents${s ? `?${s}` : ""}`;
   }
@@ -86,7 +89,10 @@ export function DocumentsTable({ docs, total, page, size, sizes, q, error, users
   return (
     <div className="card overflow-hidden p-0">
       <div className="flex flex-wrap items-center gap-2 border-b bg-slate-50 px-4 py-3">
-        <h2 className="mr-auto text-base font-semibold text-navy-900">Documents</h2>
+        <h2 className="mr-auto flex items-center gap-2 text-base font-semibold text-navy-900">
+          {folder ? <><Link href="/documents" className="text-brand-700 hover:underline">Documents</Link><span className="text-slate-400">/</span><span>📁 {folder.name}</span>
+            <span className="text-xs font-normal text-slate-500">{folder.docs.join(", ")}</span></> : "Documents"}
+        </h2>
         <button className="btn-primary btn-sm" onClick={() => setEdit("new")}><Icon name="plus" className="h-4 w-4" /> Add</button>
         <div className="relative">
           <button className="btn btn-sm border border-slate-300 bg-white disabled:opacity-50" disabled={!sel.size} onClick={() => setMenu((m) => !m)}>
@@ -116,6 +122,18 @@ export function DocumentsTable({ docs, total, page, size, sizes, q, error, users
             </tr>
           </thead>
           <tbody className="divide-y">
+            {page === 1 && folders.map((f) => (
+              <tr key={f.id} className="bg-amber-50/40 hover:bg-amber-50">
+                <td className="td text-lg" aria-hidden>📁</td>
+                <td className="td" colSpan={2}>
+                  <Link href={`/documents?folder=${f.id}`} className="font-semibold text-navy-900 hover:underline">{f.name}</Link>
+                  <div className="text-xs text-slate-500">Quotation files · {f.docs.join(", ")}</div>
+                </td>
+                <td className="td whitespace-nowrap text-slate-500">{f.files} file{f.files === 1 ? "" : "s"} · {fileSize(f.size)}</td>
+                <td className="td" />
+                <td className="td text-right"><Link href={`/documents?folder=${f.id}`} className="btn btn-sm border border-slate-300 bg-white">Open</Link></td>
+              </tr>
+            ))}
             {docs.map((d) => (
               <tr key={d.id} className={sel.has(d.id) ? "bg-brand-50/50" : "hover:bg-slate-50"}>
                 <td className="td"><input type="checkbox" aria-label={`Select ${d.file_name}`} checked={sel.has(d.id)} onChange={() => toggle(d.id)} /></td>
@@ -135,7 +153,7 @@ export function DocumentsTable({ docs, total, page, size, sizes, q, error, users
             ))}
           </tbody>
         </table>
-        {docs.length === 0 && (
+        {docs.length === 0 && !(page === 1 && folders.length) && (
           <div className="px-4 py-10 text-center text-sm text-slate-500">
             {q ? <>No documents match “{q}”.</> : <>No documents yet. Click <b>Add</b> to upload your first catalogue or brochure.</>}
           </div>

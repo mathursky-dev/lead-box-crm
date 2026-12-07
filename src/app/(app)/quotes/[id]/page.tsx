@@ -6,10 +6,10 @@ import { createClient, createAdminClient, hasServiceRole } from "@/lib/supabase/
 import { companyRazorpay, normQuote, quoteFingerprint, quoteSettings, sellerOf } from "@/lib/quotes-server";
 import { gstInvoices } from "@/lib/gst-server";
 import { einvoiceProblems, posLabel, posOf } from "@/lib/gst";
-import { KIND_LABEL, QUOTE_FILE_COLS, QUOTE_STATUS, fileKind, inr, type PayLink, type QuoteFile } from "@/lib/quotes";
+import { KIND_LABEL, QUOTE_FILE_COLS, QUOTE_STATUS, fileKind, inr, type FollowStatus, type PayLink, type QuoteFile } from "@/lib/quotes";
 import { fmtDateTime } from "@/lib/dates";
 import { QuoteActions, PayLinkRow, IrnBox } from "../actions-ui";
-import { QuoteFilesPanel, QuoteFollowup, WhatsAppShare } from "../files-ui";
+import { FollowStatusSelect, QuoteFilesPanel, QuoteFollowup, WhatsAppShare } from "../files-ui";
 
 export const metadata = { title: "Quotation" };
 
@@ -77,6 +77,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <FollowStatusSelect quoteId={q.id} value={((row as { follow_status?: string | null }).follow_status ?? null) as FollowStatus | null} />
           <QuoteFollowup quoteId={q.id} docNo={q.doc_no} status={q.status} due={ld?.next_followup_at ?? null} />
           {q.status !== "cancelled" && <WhatsAppShare phone={c.phone_e164 ?? null} name={c.name} docNo={q.doc_no} total={inr(q.total)} shareBase={`${base}/q/${q.public_token}`} files={files} />}
           <div className="min-w-0 flex-1 text-xs text-slate-600">

@@ -81,3 +81,23 @@ export function totals(items: QuoteItem[], discount: number) {
 
 export const inr = (n: number) =>
   `₹${(Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** A file attached to a quotation (a Documents row with quote_id). */
+export type QuoteFile = { id: string; quote_id: string; description: string; file_name: string; mime: string; size: number; created_by: string | null; created_at: string };
+export const QUOTE_FILE_COLS = "id,quote_id,description,file_name,mime,size,created_by,created_at";
+
+export function fileKind(f: { mime: string; file_name: string }): "pdf" | "video" | "image" | "audio" | "file" {
+  const ext = f.file_name.split(".").pop()?.toLowerCase() ?? "";
+  if (f.mime === "application/pdf" || ext === "pdf") return "pdf";
+  if (f.mime.startsWith("video/") || ["mp4", "mov", "webm", "3gp"].includes(ext)) return "video";
+  if (f.mime.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "gif"].includes(ext)) return "image";
+  if (f.mime.startsWith("audio/")) return "audio";
+  return "file";
+}
+export const FILE_KIND: Record<ReturnType<typeof fileKind>, { label: string; cls: string; emoji: string }> = {
+  pdf: { label: "PDF", cls: "bg-red-50 text-red-700 ring-red-200", emoji: "📄" },
+  video: { label: "Video", cls: "bg-violet-50 text-violet-700 ring-violet-200", emoji: "🎬" },
+  image: { label: "Image", cls: "bg-sky-50 text-sky-700 ring-sky-200", emoji: "🖼️" },
+  audio: { label: "Audio", cls: "bg-amber-50 text-amber-800 ring-amber-200", emoji: "🎧" },
+  file: { label: "File", cls: "bg-slate-100 text-slate-700 ring-slate-200", emoji: "📎" },
+};

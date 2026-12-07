@@ -174,16 +174,22 @@ export async function sendQuoteOnWhatsApp(id: string, caption?: string): Promise
   if (o.q.status === "cancelled") return { error: "This document is cancelled." };
   const chat = await openLeadChat(o.q.lead_id);
   if (chat.error || !chat.id) return { error: chat.error ?? "No WhatsApp chat for this lead." };
-  const pdf = await renderQuote(id, o.profile.company_id);
-  if (!pdf) return { error: "Quotation not found" };
-  const path = `${o.profile.company_id}/${chat.id}/${randomUUID()}-${pdf.fileName}`;
   const db = createAdminClient();
-  const { error: upErr } = await db.storage.from("lb-media").upload(path, pdf.bytes, { contentType: "application/pdf" });
+  // An attached proposal PDF (Files box) is sent instead of the simple system PDF.
+  const { data: att } = await db.from("lb_documents").select("path,file_name").eq("company_id", o.profile.company_id).eq("quote_id", id)
+    .or("mime.eq.application/pdf,file_name.ilike.%.pdf").order("created_at").limit(1).maybeSingle();
+  const pdf = att ? null : await renderQuote(id, o.profile.company_id);
+  if (!att && !pdf) return { error: "Quotation not found" };
+  const fileName = att ? att.file_name : pdf!.fileName;
+  const path = `${o.profile.company_id}/${chat.id}/${randomUUID()}-${fileName.replace(/[^\w.\- ()&]/g, "_")}`;
+  const { error: upErr } = att
+    ? await db.storage.from("lb-docs").copy(att.path, path, { destinationBucket: "lb-media" })
+    : await db.storage.from("lb-media").upload(path, pdf!.bytes, { contentType: "application/pdf" });
   if (upErr) return { error: `Could not save the PDF: ${upErr.message}` };
   const label = KIND_LABEL[o.q.kind as QuoteKind];
   const signUrl = o.q.kind === "quotation" ? await signLinkFor(o.q, o.profile.company_id) : null;
   const body = ((caption ?? "").trim() || `${label} ${o.q.doc_no} — Total ${inr(Number(o.q.total))}`) + (signUrl ? `\n\nAccept & sign online: ${signUrl}` : "");
-  const r = await enqueue(chat.id, randomUUID(), { type: "document", media_path: path, media_mime: "application/pdf", media_filename: pdf.fileName, body: body.slice(0, 1024) });
+  const r = await enqueue(chat.id, randomUUID(), { type: "document", media_path: path, media_mime: "application/pdf", media_filename: fileName, body: body.slice(0, 1024) });
   if (r.error && !r.ok) {
     await db.storage.from("lb-media").remove([path]);
     return { error: /24-hour/.test(r.error) ? "WhatsApp 24-hour window is closed for this customer, so a PDF can't be sent right now. Send a template first, or copy the share link and send it with a template." : r.error };

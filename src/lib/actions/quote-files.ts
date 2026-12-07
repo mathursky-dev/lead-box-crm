@@ -145,3 +145,19 @@ export async function saveQuoteFollowup(quoteId: string, input: { remark?: strin
   revalidatePath("/followups");
   return { ok: "Saved." };
 }
+
+/** Follow-up status dropdown (Purchased / Follow up / Call back / Other). Purchased also marks a
+ *  draft/sent quotation as Accepted. */
+export async function setQuoteFollowStatus(quoteId: string, value: string | null): Promise<Result> {
+  { const blocked = await pageBlocked("quotes", "edit"); if (blocked) return { error: blocked }; }
+  const o = await visibleQuote(quoteId);
+  if ("error" in o) return { error: o.error };
+  const v = value || null;
+  if (v && !["purchased", "follow_up", "call_back", "other"].includes(v)) return { error: "Invalid status" };
+  const db = createAdminClient();
+  const { error } = await db.from("lb_quotes").update({ follow_status: v, updated_at: new Date().toISOString() }).eq("id", o.q.id).eq("company_id", o.profile.company_id);
+  if (error) return { error: /follow_status/.test(error.message) ? "Database update pending: run the quote follow-status SQL first." : errMsg(error) };
+  if (v === "purchased") await db.from("lb_quotes").update({ status: "accepted" }).eq("id", o.q.id).eq("company_id", o.profile.company_id).in("status", ["draft", "sent"]);
+  touch(o.q);
+  return { ok: "Saved." };
+}

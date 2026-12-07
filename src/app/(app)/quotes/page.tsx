@@ -4,13 +4,13 @@ import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader, Empty } from "@/components/static";
 import { Kpi } from "@/components/kit";
-import { KIND_LABEL, QUOTE_FILE_COLS, QUOTE_STATUS, inr, type QuoteFile, type QuoteKind, type QuoteStatus } from "@/lib/quotes";
+import { FOLLOW_STATUS, KIND_LABEL, QUOTE_FILE_COLS, QUOTE_STATUS, inr, type FollowStatus, type QuoteFile, type QuoteKind, type QuoteStatus } from "@/lib/quotes";
 import { fmtDay, fmtDateTime, istDate, istMidnight } from "@/lib/dates";
-import { QuoteFileChips, QuoteFollowup, WhatsAppShare } from "./files-ui";
+import { FollowStatusSelect, QuoteFileChips, QuoteFollowup, RemarkButton, WhatsAppShare } from "./files-ui";
 
 export const metadata = { title: "Quotes & Invoices" };
 
-type SP = { kind?: string; status?: string; q?: string; page?: string; fu?: string };
+type SP = { kind?: string; status?: string; q?: string; page?: string; fu?: string; fs?: string };
 const PER = 50;
 
 export default async function QuotesPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -22,6 +22,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const term = String(sp.q ?? "").replace(/[%_,()\\*]/g, " ").trim().slice(0, 60);
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
 
+  const fs = sp.fs && sp.fs in FOLLOW_STATUS ? sp.fs : sp.fs === "none" ? "none" : "";
   const fu = sp.fu === "due" || sp.fu === "none" ? sp.fu : "";
   const endToday = new Date(istMidnight(istDate()).getTime() + 86400000).toISOString();
 
@@ -40,6 +41,8 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   if (kind) qy = qy.eq("kind", kind);
   if (status) qy = qy.eq("status", status);
   if (term) qy = custIds.length ? qy.or(`doc_no.ilike.%${term}%,customer_id.in.(${custIds.join(",")})`) : qy.ilike("doc_no", `%${term}%`);
+  if (fs === "none") qy = qy.is("follow_status", null);
+  else if (fs) qy = qy.eq("follow_status", fs);
   if (fu === "due") qy = qy.lt("lead.next_followup_at", endToday).not("status", "in", "(paid,cancelled,rejected)");
   if (fu === "none") qy = qy.is("lead.next_followup_at", null).not("status", "in", "(paid,cancelled,rejected)");
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
@@ -54,6 +57,9 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const { data: fileRows } = ids.length
     ? await sb.from("lb_documents").select(QUOTE_FILE_COLS).eq("company_id", profile.company_id).in("quote_id", ids).order("created_at")
     : { data: [] };
+  // Follow-up status read separately so the page still works before its SQL is applied.
+  const { data: fsRows } = ids.length ? await sb.from("lb_quotes").select("id,follow_status").in("id", ids) : { data: [] };
+  const fsBy = new Map((fsRows ?? []).map((r) => [r.id as string, (r.follow_status ?? null) as FollowStatus | null]));
   const filesBy = new Map<string, QuoteFile[]>();
   for (const f of (fileRows ?? []) as QuoteFile[]) filesBy.set(f.quote_id, [...(filesBy.get(f.quote_id) ?? []), f]);
   const h = await headers();
@@ -61,7 +67,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const openValue = (open ?? []).reduce((s, q) => s + Number(q.total), 0);
   const sum = (k: QuoteKind) => (month ?? []).filter((m) => m.kind === k).reduce((s, m) => s + Number(m.total), 0);
   const paid = (links ?? []).reduce((s, l) => s + Number(l.amount_paid), 0);
-  const href = (p: Partial<SP>) => `/quotes?${new URLSearchParams(Object.entries({ kind, status, q: term, fu, ...p }).filter(([, v]) => v) as [string, string][])}`;
+  const href = (p: Partial<SP>) => `/quotes?${new URLSearchParams(Object.entries({ kind, status, q: term, fu, fs, ...p }).filter(([, v]) => v) as [string, string][])}`;
   const total = count ?? 0;
 
   return (
@@ -78,6 +84,8 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
           <select name="kind" defaultValue={kind} className="input w-auto" aria-label="Type"><option value="">All types</option><option value="quotation">Quotations</option><option value="invoice">Invoices</option></select>
           <select name="status" defaultValue={status} className="input w-auto" aria-label="Status"><option value="">Any status</option>
             {Object.entries(QUOTE_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
+          <select name="fs" defaultValue={fs} className="input w-auto" aria-label="Follow-up status"><option value="">Any follow-up status</option>
+            {Object.entries(FOLLOW_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}<option value="none">Status not set</option></select>
           <select name="fu" defaultValue={fu} className="input w-auto" aria-label="Follow-up"><option value="">Any follow-up</option><option value="due">Follow-up due / overdue</option><option value="none">No follow-up set</option></select>
           <input name="q" defaultValue={term} className="input w-56" placeholder="Customer, phone or number" aria-label="Search" />
           <button className="btn-primary btn-sm">Filter</button>
@@ -119,10 +127,14 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
                         <div className="font-semibold text-navy-900">{inr(Number(r.total))}</div>
                         {Number(r.amount_paid) > 0 && <div className="text-xs text-emerald-700">Paid {inr(Number(r.amount_paid))}</div>}
                       </td>
-                      <td className="px-4 py-2.5"><span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${st.cls}`}>{st.label}</span></td>
+                      <td className="px-4 py-2.5">
+                        <FollowStatusSelect quoteId={r.id} value={fsBy.get(r.id) ?? null} />
+                        <div className="mt-1"><span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${st.cls}`} title="Quotation status">{st.label}</span></div>
+                      </td>
                       <td className="max-w-[260px] px-4 py-2.5">
                         {l?.remark ? <><div className="line-clamp-3 whitespace-pre-wrap text-xs text-slate-700" title={l.remark}>{l.remark}</div>
                           {l.remark_at && <div className="text-[10px] text-slate-400">{fmtDateTime(l.remark_at)}</div>}</> : <span className="text-xs text-slate-400">—</span>}
+                        <div><RemarkButton quoteId={r.id} docNo={r.doc_no} /></div>
                       </td>
                       <td className="px-4 py-2.5 whitespace-nowrap">
                         {fuAt ? <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${overdue ? "bg-red-50 text-red-700" : "bg-sky-50 text-sky-700"}`}>{overdue ? "⚠ " : ""}{fmtDateTime(fuAt)}</span>

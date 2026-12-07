@@ -101,3 +101,12 @@ export const FILE_KIND: Record<ReturnType<typeof fileKind>, { label: string; cls
   audio: { label: "Audio", cls: "bg-amber-50 text-amber-800 ring-amber-200", emoji: "🎧" },
   file: { label: "File", cls: "bg-slate-100 text-slate-700 ring-slate-200", emoji: "📎" },
 };
+
+/** Sales follow-up status of a quotation (dropdown on the quotes list). */
+export type FollowStatus = "purchased" | "follow_up" | "call_back" | "other";
+export const FOLLOW_STATUS: Record<FollowStatus, { label: string; cls: string }> = {
+  purchased: { label: "Purchased", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  follow_up: { label: "Follow up", cls: "bg-sky-50 text-sky-700 ring-sky-200" },
+  call_back: { label: "Call back", cls: "bg-amber-50 text-amber-800 ring-amber-200" },
+  other: { label: "Other", cls: "bg-slate-100 text-slate-700 ring-slate-200" },
+};

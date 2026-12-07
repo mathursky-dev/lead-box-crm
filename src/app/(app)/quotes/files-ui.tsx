@@ -215,3 +215,48 @@ export function QuoteFollowup({ quoteId, docNo, status, due, compact = false }: 
     </>
   );
 }
+
+/** "Share on WhatsApp": opens WhatsApp (app or web) with a ready message that has public links to
+ *  the quotation and its proposal PDF / videos. Works from your own WhatsApp, so the 24-hour
+ *  window of the API does not apply. Links only open files of this quotation. */
+export function WhatsAppShare({ phone, name, docNo, total, shareBase, files, compact = false }: {
+  phone: string | null; name: string | null; docNo: string; total: string; shareBase: string; files: QuoteFile[]; compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [copied, setCopied] = useState(false);
+  function build() {
+    const lines = [`Namaste${name ? ` ${name}` : ""} 🙏`, "", `Lead Box ki taraf se aapka quotation *${docNo}* (${total} + GST):`];
+    const pdfs = files.filter((f) => fileKind(f) === "pdf");
+    const vids = files.filter((f) => fileKind(f) === "video");
+    if (pdfs.length) pdfs.forEach((f) => lines.push(`📄 Proposal PDF: ${shareBase}/f/${f.id}`));
+    else lines.push(`📄 Quotation PDF: ${shareBase}`);
+    vids.forEach((f, i) => lines.push(`🎬 Video${vids.length > 1 ? ` ${i + 1}` : ""}: ${shareBase}/f/${f.id}`));
+    lines.push("", "Koi sawal ho to bataiye, demo ke liye time bhi bata dijiye 🙂", "Team Lead Box · leadboxs.in");
+    return lines.join("\n");
+  }
+  const digits = (phone ?? "").replace(/\D/g, "");
+  const url = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  return (
+    <>
+      <button type="button" className={compact ? "btn-ghost btn-sm whitespace-nowrap text-emerald-700" : "btn-ghost text-emerald-700"}
+        title="Share on WhatsApp" onClick={() => { setText(build()); setCopied(false); setOpen(true); }}>
+        <Icon name="share" className="h-4 w-4" /> {compact ? "WhatsApp" : "Share on WhatsApp"}
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Share ${docNo} on WhatsApp`}>
+        <div className="space-y-3 text-sm">
+          <p className="text-xs text-slate-500">To: <b>{name || "Customer"}</b> {phone}. Opens your WhatsApp with this message. Links open the PDF and videos directly for the customer.</p>
+          <textarea className="input font-mono text-xs" rows={12} value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="flex flex-wrap justify-end gap-2">
+            <button className="btn btn-sm border border-slate-300" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { window.prompt("Copy this message:", text); } }}>
+              {copied ? "Copied ✓" : "Copy message"}
+            </button>
+            <a className="btn-primary btn-sm" href={url} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
+              <Icon name="send" className="h-4 w-4" /> Open WhatsApp
+            </a>
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+}

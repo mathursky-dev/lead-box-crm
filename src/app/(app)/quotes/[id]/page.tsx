@@ -9,7 +9,7 @@ import { einvoiceProblems, posLabel, posOf } from "@/lib/gst";
 import { KIND_LABEL, QUOTE_FILE_COLS, QUOTE_STATUS, fileKind, inr, type PayLink, type QuoteFile } from "@/lib/quotes";
 import { fmtDateTime } from "@/lib/dates";
 import { QuoteActions, PayLinkRow, IrnBox } from "../actions-ui";
-import { QuoteFilesPanel, QuoteFollowup } from "../files-ui";
+import { QuoteFilesPanel, QuoteFollowup, WhatsAppShare } from "../files-ui";
 
 export const metadata = { title: "Quotation" };
 
@@ -78,6 +78,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         </div>
         <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
           <QuoteFollowup quoteId={q.id} docNo={q.doc_no} status={q.status} due={ld?.next_followup_at ?? null} />
+          {q.status !== "cancelled" && <WhatsAppShare phone={c.phone_e164 ?? null} name={c.name} docNo={q.doc_no} total={inr(q.total)} shareBase={`${base}/q/${q.public_token}`} files={files} />}
           <div className="min-w-0 flex-1 text-xs text-slate-600">
             <div><b>Next follow-up:</b> {ld?.next_followup_at ? fmtDateTime(ld.next_followup_at) : "not set"}</div>
             {ld?.remark && <div className="line-clamp-2"><b>Last remark:</b> {ld.remark}</div>}

@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader, Empty } from "@/components/static";
 import { Kpi } from "@/components/kit";
 import { KIND_LABEL, QUOTE_FILE_COLS, QUOTE_STATUS, inr, type QuoteFile, type QuoteKind, type QuoteStatus } from "@/lib/quotes";
 import { fmtDay, fmtDateTime, istDate, istMidnight } from "@/lib/dates";
-import { QuoteFileChips, QuoteFollowup } from "./files-ui";
+import { QuoteFileChips, QuoteFollowup, WhatsAppShare } from "./files-ui";
 
 export const metadata = { title: "Quotes & Invoices" };
 
@@ -34,7 +35,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   }
 
   const LEAD = fu ? "lead:lb_leads!inner" : "lead:lb_leads";
-  let qy = sb.from("lb_quotes").select(`id,kind,doc_no,status,issue_date,valid_until,total,amount_paid,lead_id,sent_at,${LEAD}(lead_no,remark,remark_at,next_followup_at,status_category,customer:lb_customers(name,phone_e164))`, { count: "exact" })
+  let qy = sb.from("lb_quotes").select(`id,kind,doc_no,status,issue_date,valid_until,total,amount_paid,lead_id,sent_at,public_token,${LEAD}(lead_no,remark,remark_at,next_followup_at,status_category,customer:lb_customers(name,phone_e164))`, { count: "exact" })
     .eq("company_id", profile.company_id).order("issue_date", { ascending: false }).order("created_at", { ascending: false }).range((page - 1) * PER, page * PER - 1);
   if (kind) qy = qy.eq("kind", kind);
   if (status) qy = qy.eq("status", status);
@@ -55,6 +56,8 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
     : { data: [] };
   const filesBy = new Map<string, QuoteFile[]>();
   for (const f of (fileRows ?? []) as QuoteFile[]) filesBy.set(f.quote_id, [...(filesBy.get(f.quote_id) ?? []), f]);
+  const h = await headers();
+  const base = process.env.APP_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const openValue = (open ?? []).reduce((s, q) => s + Number(q.total), 0);
   const sum = (k: QuoteKind) => (month ?? []).filter((m) => m.kind === k).reduce((s, m) => s + Number(m.total), 0);
   const paid = (links ?? []).reduce((s, l) => s + Number(l.amount_paid), 0);
@@ -126,7 +129,13 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
                           : <span className="text-xs text-slate-400">{closed ? "—" : "Not set"}</span>}
                       </td>
                       <td className="px-4 py-2.5"><QuoteFileChips files={filesBy.get(r.id) ?? []} /></td>
-                      <td className="px-4 py-2.5 text-right"><QuoteFollowup compact quoteId={r.id} docNo={r.doc_no} status={r.status as QuoteStatus} due={fuAt} /></td>
+                      <td className="px-4 py-2.5 text-right">
+                        <div className="flex flex-col items-end gap-1">
+                          <QuoteFollowup compact quoteId={r.id} docNo={r.doc_no} status={r.status as QuoteStatus} due={fuAt} />
+                          {r.status !== "cancelled" && <WhatsAppShare compact phone={l?.customer?.phone_e164 ?? null} name={l?.customer?.name ?? null} docNo={r.doc_no}
+                            total={inr(Number(r.total))} shareBase={`${base}/q/${r.public_token}`} files={filesBy.get(r.id) ?? []} />}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}

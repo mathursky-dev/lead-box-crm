@@ -88,7 +88,7 @@ export async function saveRentalDesk(_: FormState, fd: FormData): Promise<FormSt
 
 async function enquiry(id: string) {
   const sb = await createClient();
-  const { data } = await sb.from("lb_rental_enquiries").select("id,company_id,conversation_id,zone,plan").eq("id", id).maybeSingle();
+  const { data } = await sb.from("lb_rental_enquiries").select("id,company_id,conversation_id,zone,plan,stage").eq("id", id).maybeSingle();
   return data;
 }
 
@@ -100,11 +100,13 @@ export async function confirmRentalPayment(_: FormState, fd: FormData): Promise<
   if (!id.success) return { error: "Bad enquiry" };
   const zone = Number(fd.get("zone")) || null;
   const sb = await createClient();
+  // The customer already got the "options aayenge" message with the screenshot (payment_review): don't send a second one.
+  const before = await enquiry(id.data);
   const { data, error } = await sb.rpc("lb_rental_confirm_payment", { p_id: id.data, p_zone: zone });
   if (error) return { error: errMsg(error) };
   const e = await enquiry(id.data);
   const r = data as { zone: number; zone_name: string; zones: number[] | null; user_name: string; fee: number };
-  if (e) {
+  if (e && before?.stage !== "payment_review") {
     const db = createAdminClient();
     const { data: d } = await db.from("lb_rental_desk").select("zones").eq("company_id", e.company_id).maybeSingle();
     const all: Zone[] = Array.isArray(d?.zones) ? d.zones : [];

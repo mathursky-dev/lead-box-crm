@@ -342,7 +342,7 @@ export const MSG = {
     `Priority options ke liye reply karein: *Send QR*${phone ? `\nWhatsApp: ${phone}` : ""}`,
   sendQr: "Send QR", notNowBtn: "Abhi nahi",
   pitchNo: (phone: string) => `Koi baat nahi! 🙏 Jab bhi aapko registration karke jaldi property chahiye ho, humein bata dena.${phone ? ` Support: ${phone}` : ""}`,
-  payQrCaption: (fee: number, upi: string) => `${inr(fee)} is QR par pay kariye${upi ? `\nUPI ID: ${upi}` : ""}`,
+  payQrCaption: (fee: number, upi: string) => `${inr(fee)} pay karke payment ka screenshot yahan share karein.${upi ? `\nUPI ID: ${upi}` : ""}`,
   payTerms: (fee: number, upi: string) =>
     `💳 ${inr(fee)} registration${upi ? `\nUPI ID: *${upi}*` : ""}\n\nKripya payment karke *screenshot yahan share karein* 📸\n\n` +
     "⚠️ *Important Terms:*\n" +
@@ -356,6 +356,8 @@ export const MSG = {
     `Agar registration ke 24 hours baad bhi best options na aayein, toh directly WhatsApp karein: ${phone || "-"} (Customer Care Support).`,
   yes: "Yes", no: "No",
   sendScreenshot: "Payment ka *screenshot* (photo) yahin bhejiye 📸 Koi sawaal ho to likhiye, team jawab degi.",
+  /** After the payment screenshot (cody 2026-12-21). */
+  handover: "Thik hai. Aapko alag-alag agent team numbers se options aayenge. Bina confuse huye jaldi final karna taki accha option delay ki vajah se rent out na ho jaye.\n\nKisi bhi agent ko token dene se pehle hume confirm zaroor karna.\n\n2 din mein koi final karne jaisa option na mile to mujhe bata dena. Thank you!",
   screenshotThanks: "Screenshot mil gaya ✅ Hum payment check karke jaldi confirm karte hain. Confirm hote hi aapki enquiry zone team ko submit ho jayegi.",
   // Old offer (enquiries that got the ₹ offer before 2026-11-23) and the not-registered follow-ups.
   feeNo: "Abhi nahi",
@@ -369,7 +371,7 @@ export const MSG = {
     (urgent ? `*urgent basis par* options bhejegi, taaki *3 din me* flat final ho sake. ${inr(urgentFee)} aapke final brokerage me adjust ho jayega.\n\n` : "*100 ghante ke andar* final options bhejegi.\n\n") +
     "⚠️ *Safety ke liye:* bina 100% surety ke koi bada token amount ya brokerage pay na karein, taaki baad me cancel hone par refund ki problem na ho.\n\nLog humare fast & hassle-free kaam ki wajah se humse judte hain 🙏",
   paymentRejected: (reason: string) => `⚠️ Aapka payment abhi confirm nahi ho paya${reason ? `: ${reason}` : ""}.\n\nKripya sahi payment ka screenshot dobara bhejiye 📸`,
-  followup: "Namaste 🙏 LivoraRent se follow-up: kya aapko flat mil gaya?",
+  followup: "Hello! Kya aapko abhi tak koi accha flat option mila? Agar nahi, to hume batayein taaki hum team ko follow-up ke liye bol sakein.",
   fuYes: "Haan, mil gaya",
   fuNo: "Abhi nahi",
   askBroker: "Bahut badhai ho! 🎉 Aapko flat kisne dilaya? Broker / team member ka naam bataiye.",
@@ -462,7 +464,7 @@ function yesNo(inp: In, yesId: string, noId: string): boolean | null {
 }
 
 /** Yes / No questions of the new flow. A trailing "na" ("bhejo na") is not a no; a clear yes word wins. */
-const YES2 = /\b(haan|han|ha|haa|haanji|hanji|ji|yes|yeah|yep|ok|okay|sure|interested|chalega|bhejo|bhej do|send|share|qr|pay|kar do|karo|register)\b/;
+const YES2 = /\b(haan|han|ha|haa|haanji|hanji|ji|yes|yeah|yep|ok|okay|sure|interested|chalega|bhejo|bhej do|send|share|qr|scanner|scaner|pay|kar do|karo|register)\b/;
 const NO2 = /\b(no|nahi|nahin|nhi|nai|not|nope|mat|later|baad me|abhi nahi|not interested)\b/;
 const LATER_RE = /\b(after|later|baad|next|month|months|mahine|mahina|mahino|abhi nahi|no hurry|not urgent|jaldi nahi)\b/;
 
@@ -506,10 +508,8 @@ export function isSingle(a: Answers) {
 
 function payOut(cfg: DeskConfig, plan: State["plan"]): Out[] {
   const fee = planFee(plan, cfg);
-  const out: Out[] = [];
-  if (/^https:\/\//.test(cfg.qr_url)) out.push({ kind: "image", url: cfg.qr_url, caption: MSG.payQrCaption(fee, cfg.upi_id) });
-  out.push({ kind: "text", body: MSG.payTerms(fee, cfg.upi_id) });
-  return out;
+  if (/^https:\/\//.test(cfg.qr_url)) return [{ kind: "image", url: cfg.qr_url, caption: MSG.payQrCaption(fee, cfg.upi_id) }];
+  return [{ kind: "text", body: MSG.payTerms(fee, cfg.upi_id) }];
 }
 const withLinks = (body: string, cfg: DeskConfig) => [body, MSG.links(cfg.channel_url, cfg.instagram_url)].filter(Boolean).join("\n\n");
 
@@ -575,10 +575,9 @@ function afterForm(s: State, cfg: DeskConfig): Result {
     const done: State = { ...st, stage: "pitch" };
     return {
       state: done, handled: true, out: [...out, pitchOut(cfg)],
-      acts: [note, { kind: "tag", tag: "Form filled" }, { kind: "tag", tag: `Budget ${inr(cfg.tenant_min_budget)}+` },
+      acts: [note, { kind: "tag", tag: "Form filled" }, { kind: "tag", tag: "Details_Complete_Pitch_Sent" }, { kind: "tag", tag: `Budget ${inr(cfg.tenant_min_budget)}+` },
         ...(zs.length ? [{ kind: "zone_assign", note: form } as Act] : [{ kind: "notify_admins", title: "Rental form: area matched no zone", body: `Area: ${st.answers.area ?? "-"}. Pick the zone on the Rental desk page.`.slice(0, 200) } as Act]),
-        { kind: "wa_admin", title: `🏠 New tenant lead (${inr(b)})`, body: leadDetails(done, cfg) },
-        ...(zs.length ? [{ kind: "wa_zone", title: `🏠 New tenant lead (${inr(b)})`, body: leadDetails(done, cfg) } as Act] : [])],
+        { kind: "wa_admin", title: `🏠 New tenant lead (${inr(b)}) - not paid yet`, body: leadDetails(done, cfg) }],
     };
   }
   if (sharing) {
@@ -670,7 +669,7 @@ export function step(s0: State | null, inp: In, cfg: DeskConfig): Result {
       const role = isRef(inp) ? null : pickRole(inp);
       if (!role) return again(s, isRef(inp) ? [{ kind: "text", body: MSG.refNote }] : []);
       if (role === "tenant") {
-        return { state: { ...s, role, stage: "form", asking: null }, out: [{ kind: "text", body: tenantFormText(cfg.tenant_min_budget, cfg.support_phone) }], acts: [{ kind: "tag", tag: "Tenant" }], handled: true };
+        return { state: { ...s, role, stage: "form", asking: null }, out: [{ kind: "text", body: tenantFormText(cfg.tenant_min_budget, cfg.support_phone) }], acts: [{ kind: "tag", tag: "Tenant" }, { kind: "tag", tag: "New_Lead_Form_Sent" }], handled: true };
       }
       return { state: { ...s, role, stage: "details" }, out: [{ kind: "text", body: roleFormText(role as keyof typeof ROLE_FORMS) }], acts: [{ kind: "tag", tag: ROLE_LABEL[role] }], handled: true };
     }
@@ -726,7 +725,7 @@ export function step(s0: State | null, inp: In, cfg: DeskConfig): Result {
       const yn = old ?? yn2(inp, "qr_yes", "qr_no");
       if (yn === true) {
         return { state: { ...s, stage: "awaiting_payment", plan: "standard" }, out: payOut(cfg, "standard"), handled: true,
-          acts: [{ kind: "status", status: `Registration Pending (Rs ${cfg.fee})` }, { kind: "tag", tag: "QR sent" }] };
+          acts: [{ kind: "status", status: `Registration Pending (Rs ${cfg.fee})` }, { kind: "tag", tag: "QR sent" }, { kind: "tag", tag: "QR_Sent_Pending_Payment" }] };
       }
       if (yn === false) return { state: { ...s, stage: "not_registered", base_stage: "not_registered" }, out: [{ kind: "text", body: MSG.pitchNo(cfg.support_phone) }], acts: [{ kind: "tag", tag: "Not registered" }], handled: true };
       return again();
@@ -735,16 +734,17 @@ export function step(s0: State | null, inp: In, cfg: DeskConfig): Result {
       if (inp.media) {
         const fee = planFee(s.plan, cfg);
         return {
-          state: { ...s, stage: "payment_review" }, out: [{ kind: "text", body: MSG.screenshotThanks }], handled: true,
-          acts: [{ kind: "screenshot" }, { kind: "tag", tag: "Payment check" },
-            { kind: "wa_admin", title: `💰 PAID ${inr(fee)} REGISTRATION - ACTION REQUIRED`, body: leadDetails(s, cfg, ["Payment screenshot received in the chat. Confirm it on the Rental desk page."]) }],
+          state: { ...s, stage: "payment_review" }, out: [{ kind: "text", body: MSG.handover }], handled: true,
+          acts: [{ kind: "screenshot" }, { kind: "tag", tag: "Payment check" }, { kind: "tag", tag: "Paid_Lead_Active" },
+            { kind: "wa_admin", title: `💰 PAID ${inr(fee)} - lead active`, body: leadDetails(s, cfg, ["Payment screenshot received in the chat. Check it and press Confirm on the Rental desk page."]) },
+            ...(s.zones.length ? [{ kind: "wa_zone", title: `💰 PAID tenant lead (${inr(s.budget ?? 0)})`, body: leadDetails(s, cfg, ["Registration paid. Options bhejiye."]) } as Act] : [])],
         };
       }
       if (feeQuestion(inp) && !s.benefits) {
         const [b, st] = benefitsOnce(s, cfg);
         return { state: st, out: [...b, { kind: "text", body: MSG.sendScreenshot }], acts: [], handled: true };
       }
-      if (/qr|upi|pay|register/.test(t)) return { state: s, out: payOut(cfg, s.plan), acts: [], handled: true };
+      if (/qr|scanner|scaner|upi|pay|register/.test(t)) return { state: s, out: payOut(cfg, s.plan), acts: [], handled: true };
       return { state: s, out: [{ kind: "text", body: MSG.sendScreenshot }], acts: [], handled: true };
     case "payment_review":
       if (inp.media) return { state: s, out: [], acts: [{ kind: "screenshot" }], handled: true };

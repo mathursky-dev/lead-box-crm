@@ -43,19 +43,18 @@ export type Field = { key: string; label: string; ask: string; aliases: string[]
 
 /** The RENTAL REQUIREMENT FORM (cody's 11 points of 2026-11-14 + name and contact, 2026-11-23), in the order the customer sees it. */
 export const FIELDS: Field[] = [
-  { key: "name", label: "Name", ask: "Aapka pura naam?", aliases: ["name", "naam"] },
-  { key: "contact", label: "Contact Number", ask: "Aapka contact number?", aliases: ["contact", "mobile", "phone"] },
-  { key: "bhk", label: "BHK", ask: "Kitne BHK chahiye? (1 / 2 / 3 BHK)", aliases: ["bhk"] },
-  { key: "budget", label: "Monthly Budget (Rent + Maint)", ask: "Monthly budget kitna hai? (Rent + Maintenance, jaise 25000)", aliases: ["budget", "monthly budget", "rent + maint"], number: true },
-  { key: "area", label: "Preferred Area / Landmark", ask: "Preferred area / landmark kaunsa hai?", aliases: ["preferred area", "area", "landmark", "location"] },
-  { key: "furnishing", label: "Furnishing (Full / Semi / Raw)", ask: "Furnishing kaisi chahiye? (Full / Semi / Raw)", aliases: ["furnishing", "furnished"] },
-  { key: "move_in", label: "Move-in Date", ask: "Move-in date kab ki hai?", aliases: ["move-in", "move in", "shifting"] },
-  { key: "tenant_type", label: "Tenant Type (Single / Family / Bachelors)", ask: "Kaun rahega? (Single / Family / Bachelors)", aliases: ["tenant type", "tenant"] },
-  { key: "occupants", label: "Total Occupants", ask: "Kul kitne log rahenge? (Total occupants)", aliases: ["occupants", "total members", "members"] },
-  { key: "profession", label: "Profession & Office Location", ask: "Aapka profession aur office location kya hai?", aliases: ["profession", "office"] },
-  { key: "food", label: "Food Preference (Veg / Non-Veg)", ask: "Food preference? (Veg / Non-Veg)", aliases: ["food"] },
-  { key: "parking", label: "Parking Needed (Car / 2-Wheeler)", ask: "Parking chahiye? (Car / 2-Wheeler / No)", aliases: ["parking"] },
-  { key: "tenure", label: "Kitne Mahine tak Rent par Rahna h", ask: "Kitne mahine tak rent par rehna hai?", aliases: ["kitne mahine", "mahine", "stay duration", "tenure", "duration"] },
+  { key: "name", label: "Pura naam", ask: "Aapka pura naam?", aliases: ["pura naam", "name", "naam"] },
+  { key: "contact", label: "WhatsApp number", ask: "Aapka WhatsApp number?", aliases: ["whatsapp number", "whatsapp", "contact", "mobile", "phone", "number"] },
+  { key: "area", label: "Area / Landmark", ask: "Kaunsa area / landmark chahiye?", aliases: ["area", "landmark", "location", "preferred area"] },
+  { key: "bhk", label: "Kitne BHK", ask: "Kitne BHK chahiye? (1 / 2 / 3 BHK)", aliases: ["kitne bhk", "bhk"] },
+  { key: "furnishing", label: "Furnishing (Unfurnished / Semi / Full)", ask: "Furnishing kaisi chahiye? (Unfurnished / Semi / Full)", aliases: ["furnishing", "furnished"] },
+  { key: "budget", label: "Max budget", ask: "Max budget kitna hai? (jaise 25000)", aliases: ["max budget", "budget", "monthly budget", "rent"], number: true },
+  { key: "tenant_type", label: "Family / Bachelors", ask: "Family hai ya Bachelors?", aliases: ["family / bachelors", "family", "bachelors", "tenant type"] },
+  { key: "occupants", label: "Total members", ask: "Kul kitne members rahenge?", aliases: ["total members", "members", "occupants"] },
+  { key: "move_in", label: "Shifting date", ask: "Shifting date kab ki hai?", aliases: ["shifting date", "shifting", "move-in", "move in"] },
+  { key: "profession", label: "Occupation / Job", ask: "Aapka occupation / job kya hai?", aliases: ["occupation", "job", "profession", "office"] },
+  { key: "food", label: "Veg / Non-veg", ask: "Veg ya Non-veg?", aliases: ["veg / non-veg", "veg", "non-veg", "food"] },
+  { key: "parking", label: "Parking (2W / 4W)", ask: "Parking chahiye? (2W / 4W / No)", aliases: ["parking"] },
 ];
 
 /** Buyer questions (cody 2026-11-11), grouped like the client's list. */
@@ -81,6 +80,11 @@ export const fieldsFor = (role: Role | null) => (role === "buyer" ? BUYER_FIELDS
 const formTitle = (role: Role | null) => (role === "buyer" ? "PROPERTY BUYING REQUIREMENT FORM" : "🏡 RENTAL REQUIREMENT FORM");
 export const formText = (role: Role | null) => `*${formTitle(role)}*\n${fieldsFor(role).map((f, i) => `${i + 1}. ${f.label}: `).join("\n")}`;
 export const FORM_TEXT = formText("tenant");
+/** The tenant form as LivoraRent sends it (cody 2026-12-21). */
+export const tenantFormText = (min: number, phone: string) =>
+  `*Livorarent Team - Ravi Shankar*\nKindly complete your requirement form if your rental budget is above ${inr(min)}/-:\n\n` +
+  FIELDS.map((f, i) => `${i + 1}. ${f.label}`).join("\n") +
+  `\n\n*Note:* Adhuri details par options share nahi honge. Sabhi ${FIELDS.length} points bhejein.\n\n*Livorarent*${phone ? ` – ${phone}` : ""}\n*Get Your Rental Flat Within 100 Hours*`;
 
 export type Answers = Record<string, string>;
 const TENANT = FIELDS;
@@ -103,7 +107,12 @@ const labelKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 const OLD_LABELS = new Map<string, string | null>([
   ["Deposit Capacity", null], ["Pets (Yes/No)", null], ["Max Commute Distance", null], ["Metro / Public Transport Needed", null],
   ["Floor Preference & Lift Needed", null], ["Balcony Compulsory (Yes/No)", null], ["24/7 Water & Power Backup Needed", null],
-  ["Planned Stay Duration (Tenure)", "tenure"], ["Tenant Type (Family / Bachelors / Working)", "tenant_type"], ["Comfortable with Society Rules (Yes/No)", null], ["Agree to Lock-in & 1-Month Notice (Yes/No)", null],
+  ["Planned Stay Duration (Tenure)", null], ["Tenant Type (Family / Bachelors / Working)", "tenant_type"], ["Comfortable with Society Rules (Yes/No)", null], ["Agree to Lock-in & 1-Month Notice (Yes/No)", null],
+  // 13-point form (2026-11-23 .. 12-21)
+  ["Name", "name"], ["Contact Number", "contact"], ["BHK", "bhk"], ["Monthly Budget (Rent + Maint)", "budget"], ["Preferred Area / Landmark", "area"],
+  ["Furnishing (Full / Semi / Raw)", "furnishing"], ["Move-in Date", "move_in"], ["Tenant Type (Single / Family / Bachelors)", "tenant_type"],
+  ["Total Occupants", "occupants"], ["Profession & Office Location", "profession"], ["Food Preference (Veg / Non-Veg)", "food"],
+  ["Parking Needed (Car / 2-Wheeler)", "parking"], ["Kitne Mahine tak Rent par Rahna h", null],
 ].map(([k, v]) => [labelKey(k as string), v]));
 
 /** True when the text looks like the filled form (at least 2 numbered or labelled lines). */
@@ -284,7 +293,7 @@ const ROLE_LABEL: Record<Role, string> = { tenant: "Tenant", landlord: "Landlord
 
 export const MSG = {
   welcome: (min: number) =>
-    "Welcome to *LivoraRent!* 🏠\nGet your rental flat within 7 days.\n\n" +
+    "Welcome to *LivoraRent!* 🏠\nGet your rental flat within 100 hours.\n\n" +
     `*Note:* We work only for Registered Enquiries & have independent rental properties above ${inr(min)}/- rent.\n\n` +
     "Kripya select karein ki aap kaun hain:\n1️⃣ Tenant (Makaan kiraye par chahiye)\n2️⃣ Landlord (Apna makaan rent par dena hai)\n" +
     "3️⃣ Broker (Property partner/agent)\n4️⃣ Buyer (Makaan kharidna chahte hain)\n5️⃣ Owner (Apna makaan bechna chahte hain)",
@@ -327,10 +336,11 @@ export const MSG = {
   fastAsk: "Aap chahte hain ki aapko jaldi options mil jayein taaki aapko multiple calls na karne padein aur *within 5 days* aap apni best property select karke final kar sakein?",
   fastNo: (phone: string) => `Koi baat nahi! 🙏 Jab bhi aapko jaldi property chahiye ho aur registration karke process start karna ho, humein message kar dijiyega.${phone ? ` Support: ${phone}` : ""}`,
   pitch: (fee: number, phone: string) =>
-    "Hum sirf *registered enquiries* par hi kaam karte hain taaki bina time waste kiye aapko best options bhijwa sakein.\n\n" +
-    `👉 *Registration Fee: ${inr(fee)}* (Yeh amount brokerage ke time par adjust ho jata hai)\n` +
-    "📌 Registration ke baad hum dedicatedly aapko aapke budget & location ke hisab se fast multiple options bhejenge.\n\n" +
-    `*Can I Share QR For Payment?*${phone ? `\n\n📞 Doubts ya Support ke liye: ${phone}` : ""}`,
+    "*Fast Rental Search — LivoraRent* 🏠\n\nApne budget aur location ke hisab se *Multiple Rental Options* paayein *100 hours* ke andar!\n\n" +
+    `*Registration Fee: ${inr(fee)}* (Non-Refundable | Deal final hone par brokerage me adjust hoga)\n\n` +
+    "*Benefits:*\n✅ 1 registration se 100+ agents tak direct enquiry\n✅ Time-saving & fast priority response\n✅ 20+ Satisfied Clients | 100% Trusted\n\n" +
+    `Priority options ke liye reply karein: *Send QR*${phone ? `\nWhatsApp: ${phone}` : ""}`,
+  sendQr: "Send QR", notNowBtn: "Abhi nahi",
   pitchNo: (phone: string) => `Koi baat nahi! 🙏 Jab bhi aapko registration karke jaldi property chahiye ho, humein bata dena.${phone ? ` Support: ${phone}` : ""}`,
   payQrCaption: (fee: number, upi: string) => `${inr(fee)} is QR par pay kariye${upi ? `\nUPI ID: ${upi}` : ""}`,
   payTerms: (fee: number, upi: string) =>
@@ -484,7 +494,7 @@ function pickRole(inp: In): Role | null {
 const roleMenu = (cfg: DeskConfig): Out => ({ kind: "list", body: MSG.welcome(cfg.tenant_min_budget), button: "Select kariye", rows: MSG.roleRows });
 const ynButtons = (body: string, key: string): Out => ({ kind: "buttons", body, buttons: [{ id: `rd:${key}_yes`, title: MSG.yes }, { id: `rd:${key}_no`, title: MSG.no }] });
 const timelineOut = (): Out => ({ kind: "buttons", body: MSG.timelineAsk, buttons: MSG.timelineRows });
-const pitchOut = (cfg: DeskConfig): Out => ynButtons(MSG.pitch(cfg.fee, cfg.support_phone), "qr");
+const pitchOut = (cfg: DeskConfig): Out => ({ kind: "buttons", body: MSG.pitch(cfg.fee, cfg.support_phone), buttons: [{ id: "rd:qr_yes", title: MSG.sendQr }, { id: "rd:qr_no", title: MSG.notNowBtn }] });
 export const planFee = (plan: State["plan"], cfg: Pick<DeskConfig, "fee" | "urgent_fee">) => (plan === "urgent" ? cfg.urgent_fee : cfg.fee);
 export const followupOut = (): Out => ({ kind: "buttons", body: MSG.followup, buttons: [{ id: "rd:fu_yes", title: MSG.fuYes }, { id: "rd:fu_no", title: MSG.fuNo }] });
 
@@ -509,7 +519,7 @@ const CODE_RE = /\bproperty\s*(code|id|no)\b|\b(code|ref)\s*[:#-]?\s*[a-z0-9-]{2
 const isRef = (inp: In) => !looksLikeForm(inp.text) && (inp.media || LINK_RE.test(inp.text) || CODE_RE.test(inp.text));
 
 /** "₹150 kis baat ka?", "fee kyu?": a question about the fee. */
-const FEE_Q_RE = /(150|200|500|fee|fees|charge|registration|register|paise|paisa|payment)/;
+const FEE_Q_RE = /(100|150|200|500|fee|fees|charge|registration|register|paise|paisa|payment)/;
 const ASK_RE = /\?|\b(kis|kiss|kyu|kyun|kyon|kyo|why|what|kya|kaisa|kaise|kaun|matlab|meaning|fayda|benefit)\b/;
 const feeQuestion = (inp: In) => !inp.replyId && FEE_Q_RE.test(lc(inp.text)) && ASK_RE.test(lc(inp.text));
 /** Objections: "pasand nahi aaya", "flat nahi mila to", "refund", "guarantee". */
@@ -536,7 +546,7 @@ function prompt(s: State, cfg: DeskConfig): Out[] {
     case "role": return [roleMenu(cfg)];
     case "form": {
       const f = s.asking ? fieldsFor(s.role).find((x) => x.key === s.asking) : undefined;
-      return [{ kind: "text", body: f ? `👉 ${f.ask}` : formText(s.role) }];
+      return [{ kind: "text", body: f ? `👉 ${f.ask}` : s.role === "buyer" ? formText(s.role) : tenantFormText(cfg.tenant_min_budget, cfg.support_phone) }];
     }
     case "details": return s.role && s.role in ROLE_FORMS ? [{ kind: "text", body: roleFormText(s.role as keyof typeof ROLE_FORMS) }] : [];
     case "sharing": return [ynButtons(MSG.sharingAsk, "sh")];
@@ -562,9 +572,9 @@ function afterForm(s: State, cfg: DeskConfig): Result {
   if ((independent || sharing) && b >= cfg.poster_min_budget && /^https:\/\//.test(cfg.poster_url)) out.push({ kind: "image", url: cfg.poster_url, caption: "" });
 
   if (independent) {
-    const done: State = { ...st, stage: "timeline" };
+    const done: State = { ...st, stage: "pitch" };
     return {
-      state: done, handled: true, out: [...out, timelineOut()],
+      state: done, handled: true, out: [...out, pitchOut(cfg)],
       acts: [note, { kind: "tag", tag: "Form filled" }, { kind: "tag", tag: `Budget ${inr(cfg.tenant_min_budget)}+` },
         ...(zs.length ? [{ kind: "zone_assign", note: form } as Act] : [{ kind: "notify_admins", title: "Rental form: area matched no zone", body: `Area: ${st.answers.area ?? "-"}. Pick the zone on the Rental desk page.`.slice(0, 200) } as Act]),
         { kind: "wa_admin", title: `🏠 New tenant lead (${inr(b)})`, body: leadDetails(done, cfg) },
@@ -660,7 +670,7 @@ export function step(s0: State | null, inp: In, cfg: DeskConfig): Result {
       const role = isRef(inp) ? null : pickRole(inp);
       if (!role) return again(s, isRef(inp) ? [{ kind: "text", body: MSG.refNote }] : []);
       if (role === "tenant") {
-        return { state: { ...s, role, stage: "form", asking: null }, out: [{ kind: "text", body: MSG.tenantIntro }, { kind: "text", body: FORM_TEXT }], acts: [{ kind: "tag", tag: "Tenant" }], handled: true };
+        return { state: { ...s, role, stage: "form", asking: null }, out: [{ kind: "text", body: tenantFormText(cfg.tenant_min_budget, cfg.support_phone) }], acts: [{ kind: "tag", tag: "Tenant" }], handled: true };
       }
       return { state: { ...s, role, stage: "details" }, out: [{ kind: "text", body: roleFormText(role as keyof typeof ROLE_FORMS) }], acts: [{ kind: "tag", tag: ROLE_LABEL[role] }], handled: true };
     }
@@ -716,7 +726,7 @@ export function step(s0: State | null, inp: In, cfg: DeskConfig): Result {
       const yn = old ?? yn2(inp, "qr_yes", "qr_no");
       if (yn === true) {
         return { state: { ...s, stage: "awaiting_payment", plan: "standard" }, out: payOut(cfg, "standard"), handled: true,
-          acts: [{ kind: "status", status: "Registration Pending (Rs 200)" }, { kind: "tag", tag: "QR sent" }] };
+          acts: [{ kind: "status", status: `Registration Pending (Rs ${cfg.fee})` }, { kind: "tag", tag: "QR sent" }] };
       }
       if (yn === false) return { state: { ...s, stage: "not_registered", base_stage: "not_registered" }, out: [{ kind: "text", body: MSG.pitchNo(cfg.support_phone) }], acts: [{ kind: "tag", tag: "Not registered" }], handled: true };
       return again();
@@ -741,7 +751,7 @@ export function step(s0: State | null, inp: In, cfg: DeskConfig): Result {
       return none();
     case "not_registered":
       if (/^(register|urgent|qr)\b|register karo|register karna|qr bhejo/.test(t) || inp.replyId?.endsWith("fee_yes") || inp.replyId?.endsWith("fee_urgent") || inp.replyId?.endsWith("qr_yes")) {
-        return { state: { ...s, stage: "awaiting_payment", plan: "standard" }, out: payOut(cfg, "standard"), acts: [{ kind: "status", status: "Registration Pending (Rs 200)" }], handled: true };
+        return { state: { ...s, stage: "awaiting_payment", plan: "standard" }, out: payOut(cfg, "standard"), acts: [{ kind: "status", status: `Registration Pending (Rs ${cfg.fee})` }], handled: true };
       }
       if (inp.replyId?.endsWith("fee_no") || inp.replyId?.endsWith("qr_no")) return { state: s, out: [{ kind: "text", body: MSG.keepTouch }], acts: [], handled: true };
       if (feeQuestion(inp) && !s.benefits) {

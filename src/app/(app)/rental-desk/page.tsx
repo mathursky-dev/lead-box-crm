@@ -255,7 +255,7 @@ export default async function RentalDeskPage({ searchParams }: { searchParams: P
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Admin WhatsApp number" hint="Gets every new lead, urgent lead, payment screenshot and “flat final” on WhatsApp."><input className="input" name="alert_phone" defaultValue={desk?.alert_phone ?? ""} placeholder="+91…" /></Field>
-            <Field label="Alert template (optional)" hint="Body: {{1}} name, {{2}} details. Needed when that number hasn’t messaged in 24 hours."><input className="input" name="alert_template" defaultValue={desk?.alert_template ?? ""} /></Field>
+            <Field label="Alert template (optional)" hint={<>Needed when that number hasn’t messaged in 24 hours. Empty = an approved “rental_lead_alert” is used. <a className="text-brand-700 underline" href="/admin/templates?preset=rental_alert">Create it</a></>}><input className="input" name="alert_template" defaultValue={desk?.alert_template ?? ""} placeholder="rental_lead_alert" /></Field>
             <Field label="Alert template language"><input className="input" name="alert_template_lang" defaultValue={desk?.alert_template_lang ?? "en"} /></Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

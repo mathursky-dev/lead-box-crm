@@ -2,12 +2,13 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader, Empty } from "@/components/static";
 import { fmtDateTime } from "@/lib/dates";
 import { requireProfile } from "@/lib/auth";
-import { TemplateForm, SyncButton } from "./template-form";
+import { TemplateForm, SyncButton, TEMPLATE_PRESETS } from "./template-form";
 
 export const metadata = { title: "Templates" };
 
-export default async function TemplatesPage() {
+export default async function TemplatesPage({ searchParams }: { searchParams: Promise<{ preset?: string }> }) {
   const { profile } = await requireProfile();
+  const preset = TEMPLATE_PRESETS[(await searchParams).preset ?? ""];
   const sb = await createClient();
   const [{ data }, { data: numbers }] = await Promise.all([
     sb.from("lb_wa_templates").select("*").neq("status", "DELETED").order("name"),
@@ -17,7 +18,7 @@ export default async function TemplatesPage() {
   return (
     <>
       <PageHeader icon="template" tone="violet" title="Message templates" sub="Submit new templates to Meta here, or create them in WhatsApp Manager and sync. Only APPROVED templates can be sent; MARKETING templates are blocked for opted-out customers."
-        actions={admin && numbers?.length ? <span className="flex flex-wrap gap-2">{numbers.map((n) => <SyncButton key={n.id} id={n.id} label={n.label} />)}<TemplateForm numbers={numbers} /></span> : null} />
+        actions={admin && numbers?.length ? <span className="flex flex-wrap gap-2">{numbers.map((n) => <SyncButton key={n.id} id={n.id} label={n.label} />)}<TemplateForm numbers={numbers} preset={preset} /></span> : null} />
       {!data?.length ? <Empty title="No templates synced" /> : (
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[720px]">

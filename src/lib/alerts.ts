@@ -125,8 +125,16 @@ async function sendRentalFinal(db: Db, a: Alert): Promise<{ ok: boolean; error?:
   if (!c || !c.is_active) return { ok: false, error: "WhatsApp number is disconnected" };
   const link = `${APP_URL}${a.link ?? ""}`;
   const base = { messaging_product: "whatsapp", recipient_type: "individual", to };
-  const payload = d?.alert_template && c.provider !== "qr"
-    ? { ...base, type: "template", template: { name: d.alert_template, language: { code: d.alert_template_lang || "en" },
+  // No template set: fall back to an approved "rental_lead_alert" (made from /admin/templates?preset=rental_alert),
+  // because plain text is dropped by Meta (131047) once that number hasn't written in 24 hours.
+  let tpl = d?.alert_template ? { name: d.alert_template, lang: d.alert_template_lang || "en" } : null;
+  if (!tpl && c.provider !== "qr") {
+    const { data: t } = await db.from("lb_wa_templates").select("name,language").eq("company_id", a.company_id)
+      .eq("name", "rental_lead_alert").eq("status", "APPROVED").limit(1).maybeSingle();
+    if (t) tpl = { name: t.name, lang: t.language };
+  }
+  const payload = tpl && c.provider !== "qr"
+    ? { ...base, type: "template", template: { name: tpl.name, language: { code: tpl.lang },
         components: [{ type: "body", parameters: [{ type: "text", text: "Sir" }, { type: "text", text: oneLine(`${a.title}: ${a.body ?? ""}`, 900) }] }] } }
     : { ...base, type: "text", text: { body: `*${a.title}*\n${(a.kind === "rental_final" ? (a.body ?? "").split(" · ").join("\n") : a.body ?? "").slice(0, 3500)}\n\n${link}`, preview_url: false } };
   const r = await graph<{ messages?: { id: string }[] }>(c.token, `${c.endpoint}/messages`, { method: "POST", body: JSON.stringify(payload) });

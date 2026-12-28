@@ -74,7 +74,7 @@ export function ActionButton({ action, children, className = "btn-ghost btn-sm",
   );
 }
 
-export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: React.ReactNode }) {
   return (
     <label className="block">
       <span className="label"><Tx>{label}</Tx></span>
@@ -106,10 +106,10 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   );
 }
 
-export function ModalButton({ label, title, children, className = "btn-primary", wide }: {
-  label: React.ReactNode; title: string; children: (close: () => void) => React.ReactNode; className?: string; wide?: boolean;
+export function ModalButton({ label, title, children, className = "btn-primary", wide, defaultOpen = false }: {
+  label: React.ReactNode; title: string; children: (close: () => void) => React.ReactNode; className?: string; wide?: boolean; defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>{label}</button>
